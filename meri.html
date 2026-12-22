@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Новогодняя викторина</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #0b1a3a 0%, #1b2f5e 50%, #0b1a3a 100%);
+    color: #fff;
+    min-height: 100vh;
+    padding: 20px;
+    overflow-x: hidden;
+  }
+  h1 {
+    text-align: center;
+    font-size: 2.2rem;
+    margin-bottom: 10px;
+    text-shadow: 0 0 20px rgba(255,215,0,0.7);
+    color: #ffd700;
+  }
+  .subtitle {
+    text-align: center;
+    color: #a0c4ff;
+    margin-bottom: 25px;
+    font-size: 1rem;
+  }
+  .setup-screen {
+    max-width: 600px;
+    margin: 0 auto;
+    background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,215,0,0.4);
+    border-radius: 20px;
+    padding: 30px;
+    text-align: center;
+  }
+  .setup-screen h2 {
+    color: #ffd700;
+    margin-bottom: 20px;
+    font-size: 1.4rem;
+  }
+  .team-count-buttons {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .team-count-btn {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    border: 3px solid #ffd700;
+    background: linear-gradient(135deg, #1e3a8a, #2563eb);
+    color: #fff;
+    font-size: 1.8rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .team-count-btn:hover {
+    transform: scale(1.1);
+    box-shadow: 0 0 25px rgba(255,215,0,0.8);
+    background: linear-gradient(135deg, #2563eb, #3b82f6);
+  }
+
+  .game-screen { display: none; }
+  .game-screen.blurred .board,
+  .game-screen.blurred .teams-panel,
+  .game-screen.blurred .reset-btn,
+  .game-screen.blurred .subtitle {
+    filter: blur(8px);
+    opacity: 0.25;
+    pointer-events: none;
+    transition: filter 0.5s ease, opacity 0.5s ease;
+  }
+
+  .board {
+    display: grid;
+    grid-template-columns: 180px repeat(5, 1fr);
+    gap: 8px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .cell {
+    background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,215,0,0.3);
+    border-radius: 10px;
+    padding: 12px 8px;
+    text-align: center;
+    font-weight: bold;
+    transition: all 0.2s;
+    min-height: 70px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+  }
+  .header-cell {
+    background: linear-gradient(135deg, #ffd700, #ff8c00);
+    color: #0b1a3a;
+    font-size: 0.9rem;
+    border: 2px solid #ffd700;
+  }
+  .score-cell {
+    background: rgba(255,215,0,0.15);
+    color: #ffd700;
+    font-size: 1.1rem;
+  }
+  .question-cell {
+    cursor: pointer;
+    background: linear-gradient(135deg, #1e3a8a, #2563eb);
+    border: 2px solid #60a5fa;
+    color: #fff;
+    font-size: 1.2rem;
+  }
+  .question-cell:hover:not(.answered) {
+    transform: scale(1.05);
+    box-shadow: 0 0 20px rgba(96,165,250,0.8);
+    background: linear-gradient(135deg, #2563eb, #3b82f6);
+  }
+  .question-cell.answered {
+    background: rgba(100,100,100,0.3);
+    border-color: rgba(100,100,100,0.5);
+    color: rgba(255,255,255,0.3);
+    cursor: default;
+    text-decoration: line-through;
+  }
+  .teams-panel {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin: 25px auto 0;
+    max-width: 1200px;
+  }
+  .team-card {
+    flex: 1;
+    min-width: 140px;
+    max-width: 220px;
+    background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,215,0,0.3);
+    border-radius: 12px;
+    padding: 12px;
+    text-align: center;
+  }
+  .team-name {
+    color: #ffd700;
+    font-size: 0.9rem;
+    font-weight: bold;
+    margin-bottom: 5px;
+  }
+  .team-score {
+    font-size: 1.8rem;
+    font-weight: bold;
+    color: #fff;
+  }
+  .modal-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.85);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 20px;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: linear-gradient(135deg, #1e3a8a, #0b1a3a);
+    border: 3px solid #ffd700;
+    border-radius: 20px;
+    padding: 30px;
+    max-width: 700px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 0 60px rgba(255,215,0,0.5);
+    animation: pop 0.3s ease;
+  }
+  @keyframes pop {
+    from { transform: scale(0.8); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .modal-category {
+    color: #ffd700;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+  }
+  .modal-points {
+    display: inline-block;
+    background: #ffd700;
+    color: #0b1a3a;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-weight: bold;
+    margin-bottom: 15px;
+  }
+  .modal-question {
+    font-size: 1.3rem;
+    line-height: 1.5;
+    margin-bottom: 20px;
+    color: #fff;
+  }
+  .answer {
+    background: rgba(34,197,94,0.15);
+    border-left: 4px solid #22c55e;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    display: none;
+    font-size: 1.05rem;
+    line-height: 1.5;
+  }
+  .answer.show { display: block; }
+  .answer-label {
+    color: #22c55e;
+    font-weight: bold;
+    margin-bottom: 5px;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+  }
+  .team-choice {
+    display: none;
+    margin-bottom: 20px;
+  }
+  .team-choice.show { display: block; }
+  .team-choice-label {
+    color: #ffd700;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+  }
+  .team-choice-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .team-choice-btn {
+    flex: 1;
+    min-width: 100px;
+    padding: 12px 10px;
+    border-radius: 10px;
+    border: 2px solid #60a5fa;
+    background: linear-gradient(135deg, #1e3a8a, #2563eb);
+    color: #fff;
+    font-weight: bold;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .team-choice-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(96,165,250,0.5);
+  }
+  .team-choice-btn.selected {
+    background: linear-gradient(135deg, #ffd700, #ff8c00);
+    color: #0b1a3a;
+    border-color: #ffd700;
+  }
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  button {
+    padding: 12px 20px;
+    border: none;
+    border-radius: 10px;
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-answer {
+    flex: 1;
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    color: #fff;
+  }
+  .btn-answer:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(34,197,94,0.5); }
+  .btn-back {
+    flex: 1;
+    background: linear-gradient(135deg, #ffd700, #ff8c00);
+    color: #0b1a3a;
+  }
+  .btn-back:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(255,215,0,0.5); }
+  .btn-skip {
+    flex: 1;
+    background: rgba(100,100,100,0.4);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.3);
+  }
+  .btn-skip:hover { background: rgba(100,100,100,0.6); }
+  .reset-btn {
+    display: block;
+    margin: 15px auto 0;
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.3);
+    padding: 8px 20px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    max-width: 200px;
+  }
+  .reset-btn:hover { background: rgba(255,255,255,0.2); }
+  .music-controls {
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    z-index: 2000;
+    display: flex;
+    gap: 8px;
+  }
+  .music-btn {
+    background: rgba(11, 26, 58, 0.9);
+    border: 2px solid #ffd700;
+    color: #ffd700;
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+    backdrop-filter: blur(4px);
+  }
+  .music-btn:hover { background: rgba(255,215,0,0.3); color: #fff; }
+  .music-btn.off { opacity: 0.6; }
+
+  .contest-music-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255,215,0,0.12);
+    border: 1px dashed #ffd700;
+    border-radius: 10px;
+    padding: 10px 15px;
+    margin-bottom: 15px;
+    font-size: 0.9rem;
+    color: #ffd700;
+  }
+  .contest-music-bar.show { display: flex; }
+  .contest-music-btns {
+    display: flex;
+    gap: 8px;
+  }
+  .contest-music-btns button {
+    padding: 6px 12px;
+    font-size: 0.85rem;
+  }
+
+  /* ===== ЭКРАН ФИНАЛА (ДИАГРАММА) ===== */
+  .winner-screen {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 1500;
+    background: rgba(11, 26, 58, 0.75);
+    backdrop-filter: blur(10px);
+    align-items: center;
+    justify-content: center;
+    padding: 30px;
+    animation: fadeIn 0.6s ease;
+  }
+  .winner-screen.active { display: flex; }
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .winner-card {
+    background: linear-gradient(160deg, #102552, #08122c);
+    border: 3px solid #ffd700;
+    border-radius: 24px;
+    padding: 35px 40px;
+    max-width: 900px;
+    width: 100%;
+    box-shadow: 0 0 80px rgba(255,215,0,0.45);
+    text-align: center;
+    animation: pop 0.5s ease;
+  }
+  .winner-title {
+    font-size: 2rem;
+    color: #ffd700;
+    text-shadow: 0 0 20px rgba(255,215,0,0.6);
+    margin-bottom: 8px;
+  }
+  .winner-subtitle {
+    color: #a0c4ff;
+    margin-bottom: 30px;
+    font-size: 1rem;
+  }
+  .chart-container {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 28px;
+    height: 320px;
+    padding: 20px 20px 0;
+    border-bottom: 2px solid rgba(255,215,0,0.4);
+    margin-bottom: 15px;
+  }
+  .chart-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    height: 100%;
+    width: 110px;
+    max-width: 18%;
+    transition: all 0.5s;
+  }
+  .chart-bar-wrap {
+    width: 100%;
+    height: 260px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .chart-bar {
+    width: 75%;
+    border-radius: 12px 12px 0 0;
+    background: linear-gradient(180deg, #60a5fa, #2563eb);
+    box-shadow: 0 0 25px rgba(96,165,250,0.5);
+    transition: height 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    height: 0;
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  .chart-bar.leader {
+    background: linear-gradient(180deg, #ffd700, #ff8c00);
+    box-shadow: 0 0 35px rgba(255,215,0,0.8);
+  }
+  .chart-score-inside {
+    position: absolute;
+    top: -32px;
+    font-size: 1.1rem;
+    font-weight: bold;
+    color: #fff;
+    white-space: nowrap;
+  }
+  .chart-bar.leader .chart-score-inside {
+    color: #ffd700;
+  }
+  .chart-name {
+    margin-top: 10px;
+    color: #ffd700;
+    font-size: 0.95rem;
+    font-weight: bold;
+    text-align: center;
+  }
+  .winner-crown {
+    font-size: 1.5rem;
+    margin-bottom: 5px;
+    animation: bounce 1.5s infinite;
+  }
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  .winner-announce {
+    font-size: 1.3rem;
+    color: #fff;
+    margin-bottom: 25px;
+  }
+  .winner-announce span { color: #ffd700; font-weight: bold; }
+  .winner-actions {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    flex-wrap: wrap;
+  }
+  .winner-actions button {
+    padding: 14px 28px;
+    font-size: 1.05rem;
+    border-radius: 12px;
+  }
+
+  @media (max-width: 768px) {
+    .board { grid-template-columns: 100px repeat(5, 1fr); gap: 4px; }
+    .cell { font-size: 0.7rem; padding: 6px 3px; min-height: 50px; }
+    .header-cell { font-size: 0.65rem; }
+    h1 { font-size: 1.4rem; }
+    .team-count-btn { width: 60px; height: 60px; font-size: 1.4rem; }
+    .team-card { min-width: 100px; }
+    .team-score { font-size: 1.3rem; }
+    .music-controls { top: 6px; right: 6px; }
+    .music-btn { padding: 5px 8px; font-size: 0.7rem; }
+    .chart-container { gap: 10px; height: 220px; padding: 10px 5px 0; }
+    .chart-bar-wrap { height: 170px; }
+    .chart-col { width: 65px; }
+    .chart-name { font-size: 0.75rem; }
+    .winner-card { padding: 20px 15px; }
+    .winner-title { font-size: 1.4rem; }
+  }
+</style>
+</head>
+<body>
+
+<h1>🎄 Новогодняя викторина 🎄</h1>
+
+<!-- Управление фоновой музыкой -->
+<div class="music-controls">
+  <button class="music-btn" id="musicBtn" onclick="toggleMusic()">🎵 Музыка: Вкл</button>
+</div>
+
+<!-- Экран выбора команд -->
+<div class="setup-screen" id="setupScreen">
+  <h2>Выберите количество команд</h2>
+  <div class="team-count-buttons">
+    <button class="team-count-btn" onclick="startGame(1)">1</button>
+    <button class="team-count-btn" onclick="startGame(2)">2</button>
+    <button class="team-count-btn" onclick="startGame(3)">3</button>
+    <button class="team-count-btn" onclick="startGame(4)">4</button>
+  </div>
+</div>
+
+<!-- Игровой экран -->
+<div class="game-screen" id="gameScreen">
+  <p class="subtitle">Нажимай на ячейку с баллами — открывается вопрос. Активные конкурсы отмечены 🔴</p>
+  <div class="board" id="board"></div>
+  <div class="teams-panel" id="teamsPanel"></div>
+  <button class="reset-btn" onclick="resetGame()">🔄 Сбросить игру</button>
+</div>
+
+<!-- Экран финала с диаграммой -->
+<div class="winner-screen" id="winnerScreen">
+  <div class="winner-card">
+    <div class="winner-title">🏆 Викторина завершена!</div>
+    <div class="winner-subtitle">Итоговая диаграмма результатов</div>
+    <div class="chart-container" id="chartContainer"></div>
+    <div class="winner-announce" id="winnerAnnounce"></div>
+    <div class="winner-actions">
+      <button class="btn-back" onclick="resetGame()">🔄 Новая игра</button>
+      <button class="btn-answer" onclick="closeWinnerAndReview()">👁 Посмотреть табло</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-category" id="modalCategory"></div>
+    <div class="modal-points" id="modalPoints"></div>
+    
+    <div class="contest-music-bar" id="contestMusicBar">
+      <span>🎶 Музыка конкурса активна</span>
+      <div class="contest-music-btns">
+        <button class="btn-answer" onclick="startContestMusic()" id="replayContestBtn">▶ Вкл/Перезапуск</button>
+        <button class="btn-skip" onclick="stopContestMusic()">⏹ Стоп</button>
+      </div>
+    </div>
+
+    <div class="modal-question" id="modalQuestion"></div>
+    <div class="answer" id="modalAnswer">
+      <div class="answer-label">Правильный ответ:</div>
+      <div id="modalAnswerText"></div>
+    </div>
+    <div class="team-choice" id="teamChoice">
+      <div class="team-choice-label">Кто отвечает?</div>
+      <div class="team-choice-buttons" id="teamChoiceButtons"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-answer" onclick="showAnswer()">👁 Показать ответ</button>
+      <button class="btn-back" onclick="assignPoints()">✅ Начислить баллы</button>
+      <button class="btn-skip" onclick="closeModalWithoutPoints()">➖ Без баллов</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== АУДИОСИСТЕМА =====
+let audioCtx = null;
+let bgmInterval = null;
+let bgmPlaying = false;
+let bgmMasterGain = null;
+
+let contestInterval = null;
+let contestPlaying = false;
+let contestGain = null;
+
+const bgmNotes = [
+  523.25, 523.25, 587.33, 523.25, 698.46, 659.25,
+  523.25, 523.25, 587.33, 523.25, 783.99, 698.46,
+  523.25, 523.25, 1046.5, 880, 698.46, 698.46, 659.25,
+  932.33, 880, 698.46, 783.99, 698.46
+];
+let bgmIndex = 0;
+
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    bgmMasterGain = audioCtx.createGain();
+    bgmMasterGain.gain.value = 0.12;
+    bgmMasterGain.connect(audioCtx.destination);
+
+    contestGain = audioCtx.createGain();
+    contestGain.gain.value = 0.35;
+    contestGain.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function playTone(freq, dur, type = 'triangle', vol = 0.3, dest = null) {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  g.gain.setValueAtTime(0, audioCtx.currentTime);
+  g.gain.linearRampToValueAtTime(vol, audioCtx.currentTime + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  osc.connect(g);
+  g.connect(dest || bgmMasterGain);
+  osc.start();
+  osc.stop(audioCtx.currentTime + dur);
+}
+
+function playDrum(vol = 0.4) {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.15);
+  g.gain.setValueAtTime(vol, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+  osc.connect(g);
+  g.connect(contestGain);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.2);
+}
+
+function playJingle(vol = 0.25) {
+  if (!audioCtx) return;
+  const bufferSize = audioCtx.sampleRate * 0.08;
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
+  }
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buffer;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'highpass';
+  filter.frequency.value = 5000;
+  const g = audioCtx.createGain();
+  g.gain.value = vol;
+  noise.connect(filter);
+  filter.connect(g);
+  g.connect(contestGain);
+  noise.start();
+}
+
+function startBackgroundMusic() {
+  initAudio();
+  if (bgmPlaying) return;
+  bgmPlaying = true;
+  bgmIndex = 0;
+  bgmInterval = setInterval(() => {
+    if (!bgmPlaying) return;
+    const f = bgmNotes[bgmIndex % bgmNotes.length];
+    playTone(f, 0.4, 'triangle', 0.4, bgmMasterGain);
+    if (bgmIndex % 4 === 0) playTone(f / 2, 0.8, 'sine', 0.3, bgmMasterGain);
+    bgmIndex++;
+  }, 420);
+}
+
+function stopBackgroundMusic() {
+  bgmPlaying = false;
+  if (bgmInterval) {
+    clearInterval(bgmInterval);
+    bgmInterval = null;
+  }
+}
+
+function toggleMusic() {
+  const btn = document.getElementById('musicBtn');
+  if (bgmPlaying) {
+    stopBackgroundMusic();
+    btn.textContent = '🎵 Музыка: Выкл';
+    btn.classList.add('off');
+  } else {
+    startBackgroundMusic();
+    btn.textContent = '🎵 Музыка: Вкл';
+    btn.classList.remove('off');
+  }
+}
+
+const contestMelody = [
+  659.25, 659.25, 659.25, 0,
+  659.25, 659.25, 659.25, 0,
+  659.25, 783.99, 523.25, 587.33,
+  659.25, 0, 783.99, 783.99
+];
+
+function startContestMusic() {
+  initAudio();
+  if (contestPlaying) return;
+  contestPlaying = true;
+  let step = 0;
+
+  contestInterval = setInterval(() => {
+    if (!contestPlaying) return;
+    if (step % 2 === 0) playDrum(0.45);
+    if (step % 2 === 1) playJingle(0.3);
+    const note = contestMelody[step % contestMelody.length];
+    if (note > 0) {
+      playTone(note, 0.25, 'sawtooth', 0.18, contestGain);
+      playTone(note * 2, 0.15, 'sine', 0.1, contestGain);
+    }
+    if (step % 4 === 0) playTone(130.81, 0.35, 'triangle', 0.3, contestGain);
+    step++;
+  }, 220);
+}
+
+function stopContestMusic() {
+  contestPlaying = false;
+  if (contestInterval) {
+    clearInterval(contestInterval);
+    contestInterval = null;
+  }
+}
+
+function soundOpen() {
+  initAudio();
+  playTone(880, 0.12, 'sine', 0.35, bgmMasterGain);
+  setTimeout(() => playTone(1174.66, 0.12, 'sine', 0.35, bgmMasterGain), 90);
+}
+function soundCorrect() {
+  initAudio();
+  playTone(659.25, 0.12, 'sine', 0.4, bgmMasterGain);
+  setTimeout(() => playTone(783.99, 0.12, 'sine', 0.4, bgmMasterGain), 100);
+  setTimeout(() => playTone(1046.5, 0.25, 'sine', 0.4, bgmMasterGain), 200);
+}
+function soundSkip() {
+  initAudio();
+  playTone(440, 0.12, 'sine', 0.3, bgmMasterGain);
+  setTimeout(() => playTone(330, 0.2, 'sine', 0.3, bgmMasterGain), 100);
+}
+function soundWin() {
+  initAudio();
+  const fanfare = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+  fanfare.forEach((f, i) => {
+    setTimeout(() => playTone(f, 0.4, 'triangle', 0.45, bgmMasterGain), i * 160);
+  });
+}
+
+// ===== ДАННЫЕ ВИКТОРИНЫ =====
+const categories = [
+  "История и факты",
+  "Традиции стран",
+  "Литература и кино",
+  "🔴 Активные конкурсы",
+  "Загадки и логика"
+];
+const points = [10, 100, 300, 500, 1000];
+
+const questions = {
+  0: {
+    10: { q: "В каком году в России впервые официально отметили Новый год 1 января?", a: "В 1699 году Пётр I издал указ о праздновании Нового года 1 января." },
+    100: { q: "Какой город считается родиной Деда Мороза в России?", a: "Великий Устюг (Вологодская область)." },
+    300: { q: "Сколько раз в году можно встретить Новый год в России?", a: "11 раз — по числу часовых поясов." },
+    500: { q: "🔴 Активный конкурс: «Исторический салют». Встаньте и изобразите без слов салют в честь Петра I — поднимите руки, «выстрелите» и покажите взрыв. Время: 30 секунд.", a: "Задание творческое — оценивается артистизм.", needMusic: true },
+    1000: { q: "С подвохом! Какой указ Пётр I подписал 20 декабря 1699 года?", a: "О переносе празднования Нового года с 1 сентября на 1 января." }
+  },
+  1: {
+    10: { q: "Что бросают из окон в Италии на Новый год?", a: "Старую мебель и ненужные вещи." },
+    100: { q: "🔴 Активный конкурс: «Итальянский жест». Покажите без слов, как вы выбрасываете старую мебель из окна. Время: 30 секунд.", a: "Задание творческое.", needMusic: true },
+    300: { q: "Почему в Испании на Новый год едят 12 виноградин?", a: "По одной на каждый удар часов — на удачу в каждом месяце." },
+    500: { q: "🔴 Активный конкурс: «12 виноградин». Команда должна быстро «съесть» 12 воображаемых виноградин — покажите пантомимой. Время: 30 секунд.", a: "Задание творческое.", needMusic: true },
+    1000: { q: "С подвохом! Что делают в Дании перед Новым годом с тарелками?", a: "Бьют их о двери соседей — чем больше осколков, тем больше удачи." }
+  },
+  2: {
+    10: { q: "Как зовут главную героиню фильма «Ирония судьбы, или С лёгким паром!»?", a: "Надя (Надежда Шевелёва)." },
+    100: { q: "Кто написал сказку «Двенадцать месяцев»?", a: "Самуил Маршак." },
+    300: { q: "🔴 Активный конкурс: «Один дома». Изобразите пантомимой сцену, как Кевин защищает дом от грабителей. Время: 1 минута.", a: "Задание творческое.", needMusic: true },
+    500: { q: "Как звали собаку из «Гринча»?", a: "Макс." },
+    1000: { q: "С подвохом! Сколько лет было Гринчу, когда он украл Рождество?", a: "Точно не указано, но он жил на горе более 50 лет." }
+  },
+  3: {
+    10: { q: "🔴 Встаньте и изобразите без слов, как вы наряжаете ёлку. Время: 30 секунд.", a: "Задание творческое — оценивается артистизм.", needMusic: true },
+    100: { q: "🔴 Найдите в комнате предмет красного цвета и принесите его. Время: 20 секунд.", a: "Задание выполнено, если предмет принесён.", needMusic: true },
+    300: { q: "🔴 «Снежный ком»: встаньте в круг, первый называет новогоднее слово, следующий повторяет и добавляет своё. Кто собьётся — выбывает. Время: 1 минута.", a: "Побеждает последний оставшийся.", needMusic: true },
+    500: { q: "🔴 Изобразите пантомимой персонажа: Снегурочка, Дед Мороз, олень, снеговик. Команда угадывает. Время: 1 минута.", a: "Задание творческое.", needMusic: true },
+    1000: { q: "🔴 «Ёлочка»: вся команда встаёт в круг, руки вверх, и под музыку изображает ёлку. Кто первый засмеётся — выбывает. Время: 1 минута.", a: "Побеждает самый стойкий.", needMusic: true }
+  },
+  4: {
+    10: { q: "Белая морковка зимой растёт. Что это?", a: "Сосулька." },
+    100: { q: "🔴 Активный конкурс: «Снежинка». Покажите руками, как падает снежинка — медленно, плавно, кружась. Время: 20 секунд.", a: "Задание творческое.", needMusic: true },
+    300: { q: "С подвохом! Что легче: килограмм снега или килограмм льда?", a: "Одинаково — оба весят килограмм." },
+    500: { q: "🔴 Активный конкурс: «Зимой и летом одним цветом». Встаньте и изобразите ёлку: ноги вместе, руки вверх и в стороны. Продержитесь 30 секунд.", a: "Задание творческое.", needMusic: true },
+    1000: { q: "С подвохом! Сколько месяцев в году имеют 28 дней?", a: "Все 12 месяцев." }
+  }
+};
+
+let answered = new Set();
+let teams = [];
+let teamCount = 1;
+let winnerShown = false;
+
+function startGame(count) {
+  teamCount = count;
+  teams = [];
+  for (let i = 1; i <= count; i++) {
+    teams.push({ name: `Команда ${i}`, score: 0 });
+  }
+  answered.clear();
+  winnerShown = false;
+  document.getElementById('winnerScreen').classList.remove('active');
+  document.getElementById('gameScreen').classList.remove('blurred');
+  document.getElementById('setupScreen').style.display = 'none';
+  document.getElementById('gameScreen').style.display = 'block';
+  renderBoard();
+  renderTeams();
+  startBackgroundMusic();
+}
+
+function renderBoard() {
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  board.innerHTML += '<div class="cell header-cell">Категория / Баллы</div>';
+  categories.forEach(cat => {
+    board.innerHTML += `<div class="cell header-cell">${cat}</div>`;
+  });
+  points.forEach(p => {
+    board.innerHTML += `<div class="cell score-cell">${p} баллов</div>`;
+    categories.forEach((cat, catIdx) => {
+      const key = `${catIdx}-${p}`;
+      const isAnswered = answered.has(key);
+      board.innerHTML += `<div class="cell question-cell ${isAnswered ? 'answered' : ''}" 
+        onclick="openQuestion(${catIdx}, ${p})">${isAnswered ? '✓' : p}</div>`;
+    });
+  });
+}
+
+function renderTeams() {
+  const panel = document.getElementById('teamsPanel');
+  panel.innerHTML = '';
+  teams.forEach((team, idx) => {
+    panel.innerHTML += `
+      <div class="team-card">
+        <div class="team-name">${team.name}</div>
+        <div class="team-score">${team.score}</div>
+      </div>
+    `;
+  });
+}
+
+function openQuestion(catIdx, p) {
+  const key = `${catIdx}-${p}`;
+  if (answered.has(key)) return;
+
+  const q = questions[catIdx][p];
+  const musicBar = document.getElementById('contestMusicBar');
+
+  if (q.needMusic) {
+    stopBackgroundMusic();
+    startContestMusic();
+    musicBar.classList.add('show');
+    document.getElementById('musicBtn').textContent = '🎵 Музыка: Пауза';
+    document.getElementById('musicBtn').classList.add('off');
+  } else {
+    stopContestMusic();
+    musicBar.classList.remove('show');
+    if (!bgmPlaying) startBackgroundMusic();
+    document.getElementById('musicBtn').textContent = '🎵 Музыка: Вкл';
+    document.getElementById('musicBtn').classList.remove('off');
+    soundOpen();
+  }
+
+  document.getElementById('modalCategory').textContent = categories[catIdx];
+  document.getElementById('modalPoints').textContent = `${p} баллов`;
+  document.getElementById('modalQuestion').innerHTML = q.q;
+  document.getElementById('modalAnswerText').textContent = q.a;
+  document.getElementById('modalAnswer').classList.remove('show');
+
+  const teamChoice = document.getElementById('teamChoice');
+  const buttonsContainer = document.getElementById('teamChoiceButtons');
+  buttonsContainer.innerHTML = '';
+  teams.forEach((team, idx) => {
+    buttonsContainer.innerHTML += `<button class="team-choice-btn" data-idx="${idx}" onclick="selectTeam(${idx})">${team.name}</button>`;
+  });
+  teamChoice.classList.add('show');
+
+  window.currentKey = key;
+  window.currentPoints = p;
+  window.selectedTeam = null;
+  document.getElementById('modalOverlay').classList.add('active');
+}
+
+function selectTeam(idx) {
+  window.selectedTeam = idx;
+  document.querySelectorAll('.team-choice-btn').forEach((btn, i) => {
+    btn.classList.toggle('selected', i === idx);
+  });
+}
+
+function showAnswer() {
+  document.getElementById('modalAnswer').classList.add('show');
+}
+
+function assignPoints() {
+  if (window.selectedTeam === null) {
+    alert('Сначала выберите команду, которая отвечала!');
+    return;
+  }
+  soundCorrect();
+  teams[window.selectedTeam].score += window.currentPoints;
+  answered.add(window.currentKey);
+  closeModalAndRefresh();
+}
+
+function closeModalWithoutPoints() {
+  soundSkip();
+  answered.add(window.currentKey);
+  closeModalAndRefresh();
+}
+
+function closeModalAndRefresh() {
+  document.getElementById('modalOverlay').classList.remove('active');
+  window.currentKey = null;
+  window.selectedTeam = null;
+
+  stopContestMusic();
+  document.getElementById('contestMusicBar').classList.remove('show');
+
+  const btn = document.getElementById('musicBtn');
+  if (btn.textContent.includes('Пауза')) {
+    startBackgroundMusic();
+    btn.textContent = '🎵 Музыка: Вкл';
+    btn.classList.remove('off');
+  }
+
+  renderBoard();
+  renderTeams();
+
+  // Проверка, все ли 25 ячеек открыты
+  const totalCells = categories.length * points.length;
+  if (answered.size >= totalCells && !winnerShown) {
+    winnerShown = true;
+    setTimeout(showWinnerScreen, 400);
+  }
+}
+
+// ===== ФИНАЛЬНЫЙ ЭКРАН С ДИАГРАММОЙ =====
+function showWinnerScreen() {
+  stopBackgroundMusic();
+  soundWin();
+
+  const gameScreen = document.getElementById('gameScreen');
+  gameScreen.classList.add('blurred');
+
+  const winnerScreen = document.getElementById('winnerScreen');
+  const chartContainer = document.getElementById('chartContainer');
+  const announce = document.getElementById('winnerAnnounce');
+
+  chartContainer.innerHTML = '';
+  const maxScore = Math.max(...teams.map(t => t.score), 1);
+
+  // Сортируем для определения лидера, но выводим в исходном порядке
+  teams.forEach((team, idx) => {
+    const heightPercent = Math.max((team.score / maxScore) * 100, 4);
+    const isLeader = team.score === maxScore && maxScore > 0;
+
+    const col = document.createElement('div');
+    col.className = 'chart-col';
+    col.innerHTML = `
+      <div class="chart-bar-wrap">
+        <div class="chart-bar ${isLeader ? 'leader' : ''}" id="bar-${idx}">
+          <div class="chart-score-inside">${team.score}</div>
+        </div>
+      </div>
+      <div class="chart-name">${isLeader ? '<div class="winner-crown">👑</div>' : ''}${team.name}</div>
+    `;
+    chartContainer.appendChild(col);
+  });
+
+  // Анимация подъёма колонок
+  setTimeout(() => {
+    teams.forEach((team, idx) => {
+      const heightPercent = Math.max((team.score / maxScore) * 100, 4);
+      const bar = document.getElementById(`bar-${idx}`);
+      if (bar) bar.style.height = heightPercent + '%';
+    });
+  }, 100);
+
+  // Объявление победителя
+  const leaders = teams.filter(t => t.score === maxScore);
+  if (leaders.length === 1) {
+    announce.innerHTML = `Победитель: <span>${leaders[0].name}</span> — ${leaders[0].score} баллов! 🎉`;
+  } else if (leaders.length > 1) {
+    announce.innerHTML = `Ничья! Побеждают: <span>${leaders.map(l => l.name).join(' и ')}</span> — по ${maxScore} баллов! 🎉`;
+  } else {
+    announce.innerHTML = 'Игра завершена!';
+  }
+
+  winnerScreen.classList.add('active');
+}
+
+function closeWinnerAndReview() {
+  document.getElementById('winnerScreen').classList.remove('active');
+  // Оставляем фон размытым, если хочешь; или убираем:
+  // document.getElementById('gameScreen').classList.remove('blurred');
+}
+
+function resetGame() {
+  if (!confirm('Сбросить игру и вернуться к выбору команд?')) return;
+  stopContestMusic();
+  stopBackgroundMusic();
+  answered.clear();
+  teams = [];
+  winnerShown = false;
+  document.getElementById('winnerScreen').classList.remove('active');
+  document.getElementById('gameScreen').classList.remove('blurred');
+  document.getElementById('gameScreen').style.display = 'none';
+  document.getElementById('setupScreen').style.display = 'block';
+}
+</script>
+</body>
+</html>
