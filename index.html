@@ -353,7 +353,57 @@
     font-size: 0.85rem;
   }
 
-  /* ===== ЭКРАН ФИНАЛА (ДИАГРАММА) ===== */
+  /* ===== СЕКУНДОМЕР ===== */
+  .timer-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255, 255, 255, 0.08);
+    border: 2px solid #60a5fa;
+    border-radius: 12px;
+    padding: 12px 18px;
+    margin-bottom: 15px;
+    font-size: 1rem;
+    color: #60a5fa;
+    font-weight: bold;
+  }
+  .timer-bar.show { display: flex; }
+  .timer-bar.warning {
+    border-color: #f59e0b;
+    color: #f59e0b;
+    background: rgba(245, 158, 11, 0.12);
+  }
+  .timer-bar.danger {
+    border-color: #ef4444;
+    color: #ef4444;
+    background: rgba(239, 68, 68, 0.15);
+    animation: pulse 0.5s infinite;
+  }
+  .timer-bar.finished {
+    border-color: #ef4444;
+    color: #ef4444;
+    background: rgba(239, 68, 68, 0.25);
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.02); }
+  }
+  .timer-display {
+    font-size: 1.8rem;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 2px;
+  }
+  .timer-controls {
+    display: flex;
+    gap: 8px;
+  }
+  .timer-controls button {
+    padding: 6px 14px;
+    font-size: 0.85rem;
+  }
+
+  /* ===== ЭКРАН ФИНАЛА ===== */
   .winner-screen {
     display: none;
     position: fixed;
@@ -497,6 +547,8 @@
     .chart-name { font-size: 0.75rem; }
     .winner-card { padding: 20px 15px; }
     .winner-title { font-size: 1.4rem; }
+    .timer-display { font-size: 1.4rem; }
+    .timer-bar { padding: 8px 12px; }
   }
 </style>
 </head>
@@ -504,12 +556,10 @@
 
 <h1>🎄 Новогодняя викторина 🎄</h1>
 
-<!-- Управление фоновой музыкой -->
 <div class="music-controls">
   <button class="music-btn" id="musicBtn" onclick="toggleMusic()">🎵 Музыка: Вкл</button>
 </div>
 
-<!-- Экран выбора команд -->
 <div class="setup-screen" id="setupScreen">
   <h2>Выберите количество команд</h2>
   <div class="team-count-buttons">
@@ -520,7 +570,6 @@
   </div>
 </div>
 
-<!-- Игровой экран -->
 <div class="game-screen" id="gameScreen">
   <p class="subtitle">Нажимай на ячейку с баллами — открывается вопрос. Активные конкурсы отмечены 🔴</p>
   <div class="board" id="board"></div>
@@ -528,7 +577,6 @@
   <button class="reset-btn" onclick="resetGame()">🔄 Сбросить игру</button>
 </div>
 
-<!-- Экран финала с диаграммой -->
 <div class="winner-screen" id="winnerScreen">
   <div class="winner-card">
     <div class="winner-title">🏆 Викторина завершена!</div>
@@ -542,7 +590,6 @@
   </div>
 </div>
 
-<!-- Модальное окно -->
 <div class="modal-overlay" id="modalOverlay">
   <div class="modal">
     <div class="modal-category" id="modalCategory"></div>
@@ -553,6 +600,16 @@
       <div class="contest-music-btns">
         <button class="btn-answer" onclick="startContestMusic()" id="replayContestBtn">▶ Вкл/Перезапуск</button>
         <button class="btn-skip" onclick="stopContestMusic()">⏹ Стоп</button>
+      </div>
+    </div>
+
+    <div class="timer-bar" id="timerBar">
+      <div class="timer-info">
+        ⏱ <span class="timer-display" id="timerDisplay">00:30</span>
+      </div>
+      <div class="timer-controls">
+        <button class="btn-answer" onclick="toggleTimer()" id="timerToggleBtn">⏸ Пауза</button>
+        <button class="btn-skip" onclick="resetTimer()">🔄 Сброс</button>
       </div>
     </div>
 
@@ -750,6 +807,110 @@ function soundWin() {
     setTimeout(() => playTone(f, 0.4, 'triangle', 0.45, bgmMasterGain), i * 160);
   });
 }
+function soundTimerEnd() {
+  initAudio();
+  playTone(880, 0.2, 'square', 0.4, bgmMasterGain);
+  setTimeout(() => playTone(880, 0.2, 'square', 0.4, bgmMasterGain), 250);
+  setTimeout(() => playTone(660, 0.4, 'square', 0.4, bgmMasterGain), 500);
+}
+
+// ===== СЕКУНДОМЕР =====
+let timerInterval = null;
+let timerSeconds = 0;
+let timerTotal = 0;
+let timerRunning = false;
+
+function parseTimeFromQuestion(text) {
+  // Ищем "Время: 30 секунд", "Время: 1 минута", "Время: 20 секунд" и т.д.
+  const secMatch = text.match(/Время:\s*(\d+)\s*секунд/i);
+  if (secMatch) return parseInt(secMatch[1], 10);
+  const minMatch = text.match(/Время:\s*(\d+)\s*минут/i);
+  if (minMatch) return parseInt(minMatch[1], 10) * 60;
+  return 0;
+}
+
+function startTimer(seconds) {
+  stopTimer();
+  if (!seconds || seconds <= 0) {
+    document.getElementById('timerBar').classList.remove('show');
+    return;
+  }
+  timerTotal = seconds;
+  timerSeconds = seconds;
+  timerRunning = true;
+  const bar = document.getElementById('timerBar');
+  bar.classList.remove('warning', 'danger', 'finished');
+  bar.classList.add('show');
+  updateTimerDisplay();
+  document.getElementById('timerToggleBtn').textContent = '⏸ Пауза';
+
+  timerInterval = setInterval(() => {
+    if (!timerRunning) return;
+    timerSeconds--;
+    updateTimerDisplay();
+    if (timerSeconds <= 0) {
+      timerSeconds = 0;
+      timerRunning = false;
+      clearInterval(timerInterval);
+      timerInterval = null;
+      bar.classList.remove('warning', 'danger');
+      bar.classList.add('finished');
+      document.getElementById('timerToggleBtn').textContent = '▶ Пуск';
+      soundTimerEnd();
+    } else if (timerSeconds <= 5) {
+      bar.classList.remove('warning');
+      bar.classList.add('danger');
+    } else if (timerSeconds <= 10) {
+      bar.classList.add('warning');
+    }
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(timerSeconds / 60);
+  const s = timerSeconds % 60;
+  document.getElementById('timerDisplay').textContent =
+    `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function toggleTimer() {
+  if (timerSeconds <= 0) return;
+  const btn = document.getElementById('timerToggleBtn');
+  const bar = document.getElementById('timerBar');
+  if (timerRunning) {
+    timerRunning = false;
+    btn.textContent = '▶ Пуск';
+  } else {
+    timerRunning = true;
+    btn.textContent = '⏸ Пауза';
+    bar.classList.remove('finished');
+    // если таймер был завершён и пользователь нажал Пуск — перезапускаем
+    if (timerSeconds === 0) {
+      timerSeconds = timerTotal;
+      updateTimerDisplay();
+    }
+  }
+}
+
+function resetTimer() {
+  if (timerTotal <= 0) return;
+  timerSeconds = timerTotal;
+  timerRunning = true;
+  const bar = document.getElementById('timerBar');
+  bar.classList.remove('warning', 'danger', 'finished');
+  document.getElementById('timerToggleBtn').textContent = '⏸ Пауза';
+  updateTimerDisplay();
+}
+
+function stopTimer() {
+  timerRunning = false;
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+  const bar = document.getElementById('timerBar');
+  if (bar) bar.classList.remove('show', 'warning', 'danger', 'finished');
+}
 
 // ===== ДАННЫЕ ВИКТОРИНЫ =====
 const categories = [
@@ -874,6 +1035,14 @@ function openQuestion(catIdx, p) {
     soundOpen();
   }
 
+  // Запуск секундомера, если в вопросе указано время
+  const timeSec = parseTimeFromQuestion(q.q);
+  if (timeSec > 0) {
+    startTimer(timeSec);
+  } else {
+    stopTimer();
+  }
+
   document.getElementById('modalCategory').textContent = categories[catIdx];
   document.getElementById('modalPoints').textContent = `${p} баллов`;
   document.getElementById('modalQuestion').innerHTML = q.q;
@@ -929,6 +1098,7 @@ function closeModalAndRefresh() {
 
   stopContestMusic();
   document.getElementById('contestMusicBar').classList.remove('show');
+  stopTimer();
 
   const btn = document.getElementById('musicBtn');
   if (btn.textContent.includes('Пауза')) {
@@ -940,7 +1110,6 @@ function closeModalAndRefresh() {
   renderBoard();
   renderTeams();
 
-  // Проверка, все ли 25 ячеек открыты
   const totalCells = categories.length * points.length;
   if (answered.size >= totalCells && !winnerShown) {
     winnerShown = true;
@@ -948,7 +1117,6 @@ function closeModalAndRefresh() {
   }
 }
 
-// ===== ФИНАЛЬНЫЙ ЭКРАН С ДИАГРАММОЙ =====
 function showWinnerScreen() {
   stopBackgroundMusic();
   soundWin();
@@ -963,7 +1131,6 @@ function showWinnerScreen() {
   chartContainer.innerHTML = '';
   const maxScore = Math.max(...teams.map(t => t.score), 1);
 
-  // Сортируем для определения лидера, но выводим в исходном порядке
   teams.forEach((team, idx) => {
     const heightPercent = Math.max((team.score / maxScore) * 100, 4);
     const isLeader = team.score === maxScore && maxScore > 0;
@@ -981,7 +1148,6 @@ function showWinnerScreen() {
     chartContainer.appendChild(col);
   });
 
-  // Анимация подъёма колонок
   setTimeout(() => {
     teams.forEach((team, idx) => {
       const heightPercent = Math.max((team.score / maxScore) * 100, 4);
@@ -990,7 +1156,6 @@ function showWinnerScreen() {
     });
   }, 100);
 
-  // Объявление победителя
   const leaders = teams.filter(t => t.score === maxScore);
   if (leaders.length === 1) {
     announce.innerHTML = `Победитель: <span>${leaders[0].name}</span> — ${leaders[0].score} баллов! 🎉`;
@@ -1005,14 +1170,13 @@ function showWinnerScreen() {
 
 function closeWinnerAndReview() {
   document.getElementById('winnerScreen').classList.remove('active');
-  // Оставляем фон размытым, если хочешь; или убираем:
-  // document.getElementById('gameScreen').classList.remove('blurred');
 }
 
 function resetGame() {
   if (!confirm('Сбросить игру и вернуться к выбору команд?')) return;
   stopContestMusic();
   stopBackgroundMusic();
+  stopTimer();
   answered.clear();
   teams = [];
   winnerShown = false;
